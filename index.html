@@ -108,6 +108,8 @@
     <p class="ed" style="margin:22px 0 0 0;font-size:16px;line-height:1.6;color:#2a4468;">Love you, mean it, bye. 💙<br><b style="color:#123a73;">Your Name 👋</b></p>
   </td></tr>
 
+  <tr data-credit><td align="center" style="padding:10px 0 2px 0;font-family:Arial,Helvetica,sans-serif;font-size:9px;line-height:1.2;color:#8a9bb5;">made with ♥ by fio</td></tr>
+
 </table>
 
 </td></tr>
@@ -193,6 +195,14 @@ function tileRow(t){
    +'</td></tr></table></td>';
   if(t.div){tr.setAttribute('data-div','');tr.dataset.divdone='1';}
   spaceBig(tr.querySelector('[data-role=big]'));paint(tr);makeEditable(tr);return tr;
+}
+
+/* credit line: small, not editable, restored if removed, and always included in the exported email */
+const CREDIT='<tr><td align="center" style="padding:10px 0 2px 0;font-family:Arial,Helvetica,sans-serif;font-size:9px;line-height:1.2;color:#8a9bb5;">made with \u2665 by fio</td></tr>';
+function ensureCredit(){
+  if(email.querySelector('[data-credit]'))return;
+  const main=email.querySelector('table[width="600"]');
+  if(main)(main.tBodies[0]||main).insertAdjacentHTML('beforeend',CREDIT.replace('<tr>','<tr data-credit>'));
 }
 
 /* build or restore */
@@ -443,6 +453,9 @@ email.addEventListener('click',e=>{
   }
 });
 
+ensureCredit();
+new MutationObserver(ensureCredit).observe(email,{childList:true,subtree:true});
+
 /* toolbar */
 $('#b-tile').onclick=()=>{const n=tiles().querySelectorAll('[data-tile]').length;
   tiles().appendChild(tileRow({s:n,label:'LABEL',big:'BIG #',size:56,cap:'caption goes here'}));save();toast('Tile added at the bottom — drag ⠿ to move it');};
@@ -491,6 +504,9 @@ function clean(){
   c.querySelectorAll('.ed-only').forEach(e=>e.remove());
   tidyYellow(c,true);
   dropEmptyBoxLines(c);
+  c.querySelectorAll('[data-credit]').forEach(e=>e.remove());
+  const mainT=c.querySelector('table[width="600"]');
+  if(mainT)(mainT.tBodies[0]||mainT).insertAdjacentHTML('beforeend',CREDIT);
   c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
   c.querySelectorAll('[draggable]').forEach(e=>e.removeAttribute('draggable'));
   c.querySelectorAll('.tpad').forEach(e=>e.style.removeProperty('position'));

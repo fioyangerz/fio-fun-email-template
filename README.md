@@ -22,6 +22,7 @@ A single-file, no-install **HTML email editor** for a playful "Wrapped"-style em
 
 ## Good to know
 
+- Exported emails include a tiny "made with ♥ by fio" credit line at the bottom (it's part of the template).
 - Everything runs in your browser. **Nothing is uploaded or sent anywhere.**
 - Your edits autosave in your browser's local storage (per file location). **↺ Reset** clears them.
 - Built to look right in Gmail and other table-based email clients. Always send yourself a test first.
