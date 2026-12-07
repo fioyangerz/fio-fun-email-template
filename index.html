@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farewell Email Editor</title>
+<style>
+  /* Editor-only styling. None of this is copied into the email. */
+  body{margin:0;background:#dfe7f3;}
+  #toolbar{position:sticky;top:0;z-index:50;background:#0f2342;color:#fff;font:13px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.25);}
+  #toolbar b{margin-right:6px}
+  #toolbar button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:7px 13px;background:#dbe8fb;color:#0f2342;cursor:pointer}
+  #toolbar button:hover{background:#fff}
+  #toolbar button.primary{background:#b6dbff}
+  #toolbar .hint{opacity:.75;flex-basis:100%;font-size:12px}
+  .ed{outline:none;cursor:text}
+  .ed:hover{box-shadow:0 0 0 2px rgba(120,170,240,.6);border-radius:4px}
+  .ed:focus{box-shadow:0 0 0 2px #fff,0 0 0 4px #3b82f6;border-radius:4px}
+  .tctl{position:absolute;top:8px;right:10px;opacity:0;transition:opacity .15s;background:rgba(255,255,255,.94);color:#0f2342;border-radius:999px;padding:3px 9px;font-size:14px;line-height:1.2;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .tctl span{cursor:pointer;margin:0 3px;user-select:none}
+  .tctl .h-drag{cursor:grab}
+  [data-tile]:hover .tctl{opacity:1}
+  .tctl .h-split{display:none}
+  td[data-tile] .h-split{display:inline}
+  td[data-tile] .h-beside,td[data-tile] .h-join{display:none}
+  .h-bdel,.h-link{opacity:0;cursor:pointer;font-size:12px;margin:0 6px;color:#7a8aa3;user-select:none}
+  tr[data-bubble]:hover .h-bdel,tr:hover .h-link{opacity:1}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f2342;color:#fff;padding:10px 18px;border-radius:999px;font:14px -apple-system,Helvetica,Arial,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <b>✏️ Farewell email editor</b>
+  <button id="b-tile" class="primary">+ Stat tile</button>
+  <button id="b-bl">+ Chat bubble (them)</button>
+  <button id="b-br">+ Chat bubble (me)</button>
+  <button id="b-copy" class="primary">📋 Copy email</button>
+  <button id="b-dl">⬇ Download clean HTML</button>
+  <button id="b-reset">↺ Reset</button>
+  <span style="margin-left:6px;opacity:.8">Text color (select text first):</span>
+  <button class="cbtn" data-c="#ffffff" title="white" style="background:#ffffff;border:2px solid #9fb3d1">&nbsp;&nbsp;</button>
+  <button class="cbtn" data-c="#c9d6ec" title="light blue" style="background:#c9d6ec">&nbsp;&nbsp;</button>
+  <button class="cbtn" data-c="#b6dbff" title="highlight blue" style="background:#b6dbff">&nbsp;&nbsp;</button>
+  <button class="cbtn" data-c="#2467b4" title="accent" style="background:#2467b4">&nbsp;&nbsp;</button>
+  <button class="cbtn" data-c="#123a73" title="dark navy" style="background:#123a73">&nbsp;&nbsp;</button>
+  <button class="cbtn" data-c="#0f2342" title="black-ish" style="background:#0f2342">&nbsp;&nbsp;</button>
+  <span class="hint">Click any text to edit it. Select text, then click a color swatch to recolor it. Paste (Cmd+V) or drop an image onto a stat tile to add a photo. ◧+ adds a tile beside one, ⇆ joins it with the tile above, ⬌ splits a pair. Hover a stat tile to drag it (⠿), recolor it (🎨) or delete it (✕). Yellow [BRACKETS] are placeholders. Edits autosave in this browser. If you add photos or GIFs, check they show after pasting into Gmail; if not, re-insert them with Insert photo.</span>
+</div>
+
+<div id="email">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e9eff8;">
+<tr><td align="center" style="padding:22px 10px;">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;font-family:'Avenir Next','Trebuchet MS',Helvetica,Arial,sans-serif;color:#0f2342;">
+
+  <!-- HERO (editable text banner; swap in your own image/GIF in Gmail if you like) -->
+  <tr><td align="center" style="background:#123a73;border-radius:20px 20px 0 0;padding:44px 24px 40px 24px;">
+    <div class="ed" style="font-size:54px;line-height:1.05;font-weight:900;color:#ffffff;letter-spacing:-1.5px;">peace out ✌️</div>
+    <div class="ed" style="margin-top:10px;font-size:15px;color:#b9cdea;letter-spacing:2px;">A VERY OFFICIAL FAREWELL</div>
+  </td></tr>
+
+  <!-- GROUP CHAT -->
+  <tr><td style="background:#ffffff;padding:26px 24px 8px 24px;">
+    <div class="ed" style="text-align:center;font-size:12px;color:#7a8aa3;margin-bottom:14px;">Today · to: everybody 💬</div>
+    <table id="chat" role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"></table>
+    <div class="ed" style="font-size:12px;color:#7a8aa3;text-align:right;margin-top:6px;">Delivered · scroll for my Wrapped ↓</div>
+  </td></tr>
+
+  <!-- WRAPPED HEADER -->
+  <tr><td style="background:#123a73;padding:38px 28px 10px 28px;">
+    <div class="ed" style="font-size:13px;font-weight:700;letter-spacing:3px;color:#b6dbff;">🎧 YOUR YEAR WITH ME</div>
+    <div class="ed" style="font-size:46px;line-height:1.02;font-weight:900;color:#ffffff;letter-spacing:-1.5px;margin-top:8px;">Your Name<br>Wrapped.</div>
+    <div class="ed" style="font-size:14px;color:#b9cdea;margin-top:10px;">Stats are certified by absolutely nobody.</div>
+  </td></tr>
+
+  <!-- WRAPPED TILES (drag to reorder) -->
+  <tr><td style="background:#123a73;padding:12px 20px 22px 20px;">
+    <table id="tiles" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"></table>
+  </td></tr>
+
+  <!-- THANK YOU -->
+  <tr><td style="background:#ffffff;padding:34px 28px 10px 28px;">
+    <div class="ed" style="font-size:30px;font-weight:900;line-height:1.1;color:#123a73;letter-spacing:-0.5px;">ok but fr, thank you. 💙</div>
+    <p class="ed" style="margin:14px 0 14px 0;font-size:16px;line-height:1.65;color:#2a4468;">Thank you to everyone for the great partnerships and growth opportunities. I learned a ton, laughed a lot, and got better at my job because of you.</p>
+    <p class="ed" style="margin:0;font-size:16px;line-height:1.65;color:#2a4468;">It was a great chance to work with <span style="text-decoration:line-through;color:#8a9bb5;">most of you</span> <b style="color:#2467b4;background:#dcecff;padding:0 6px;border-radius:4px;">you all</b>. 😌 <span style="font-size:13px;color:#8a9bb5;">(jk. mostly. 💅)</span></p>
+  </td></tr>
+
+  <!-- PEACE OUT -->
+  <tr><td align="center" style="background:#ffffff;padding:34px 28px 12px 28px;">
+    <div style="font-size:64px;line-height:1;">✌️</div>
+    <div class="ed" style="font-size:58px;line-height:1;font-weight:900;color:#123a73;letter-spacing:-2px;margin-top:6px;">peace out.</div>
+  </td></tr>
+
+  <!-- STAY CONNECTED BOX -->
+  <tr><td style="background:#ffffff;padding:18px 28px 34px 28px;border-radius:0 0 20px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#123a73;border-radius:14px;">
+      <tr><td style="padding:24px 26px;color:#ffffff;">
+        <div class="ed" style="font-size:20px;font-weight:800;line-height:1.3;color:#ffffff;">Let's go. Let's please stay connected. 🤝</div>
+        <div class="ed" style="margin-top:6px;font-size:14px;color:#c9d6ec;">No, seriously. Slide into my DMs. I'm not busy anymore.</div>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;font-size:15px;line-height:1.9;color:#ffffff;">
+          <tr><td style="padding-right:12px;">📱</td><td><span class="ed" style="background:#fff3a8;color:#0f2342;padding:1px 6px;border-radius:3px;">[YOUR PHONE]</span></td></tr>
+          <tr><td style="padding-right:12px;">✉️</td><td><span class="ed" style="background:#fff3a8;color:#0f2342;padding:1px 6px;border-radius:3px;">[YOUR PERSONAL EMAIL]</span></td></tr>
+          <tr><td style="padding-right:12px;">💼</td><td><a class="ed" href="#" style="background:#fff3a8;color:#0f2342;padding:1px 6px;border-radius:3px;text-decoration:none;">[YOUR LINKEDIN URL]</a><span class="ed-only h-link" title="set link" style="color:#c9d6ec;">🔗</span></td></tr>
+        </table>
+      </td></tr>
+    </table>
+    <p class="ed" style="margin:22px 0 0 0;font-size:16px;line-height:1.6;color:#2a4468;">Love you, mean it, bye. 💙<br><b style="color:#123a73;">Your Name 👋</b></p>
+  </td></tr>
+
+</table>
+
+</td></tr>
+</table>
+</div>
+
+<input type="file" id="imgpick" accept="image/*" style="display:none">
+<div id="toast"></div>
+
+<script>
+const P={accent:'#2467b4',dark:'#123a73',pop:'#b6dbff'};
+const KEY='farewell-editor:v1:'+location.pathname;
+const STYLES=[
+  {bg:P.pop,border:'0',label:P.dark,big:P.dark,cap:'#1a3358'},
+  {bg:'#ffffff',border:'0',label:P.accent,big:P.dark,cap:'#3b5578'},
+  {bg:P.accent,border:'0',label:'#d4e5fa',big:'#ffffff',cap:'#e6f0fc'},
+  {bg:'#d4e5fa',border:'0',label:P.dark,big:P.dark,cap:'#1a3358'},
+  {bg:'transparent',border:'2px dashed '+P.pop,label:P.pop,big:'#ffffff',cap:'#e1ecfa'}
+];
+const ph=t=>'<span class="ph" style="background:#fff3a8;color:#0f2342;padding:0 5px;border-radius:3px;">'+t+'</span>';
+const BUBBLES=[
+  ['l','wait… are you leaving?? 😳'],
+  ['r','yep. last day is '+ph('[LAST DAY]')],
+  ['l','is this a bit?'],
+  ['r','the email is a bit. the leaving is not 🫡']
+];
+const TILES=[
+  {s:0,label:'TEAM MORALE',big:'+2000%',size:64,cap:'Measured vibes only. Methodology: I felt it. 💅'},
+  {s:1,label:'TIMES I MADE '+ph('[A COWORKER]')+' LAUGH',big:'3+ 😂',size:64,cap:'and counting 😌'},
+  {s:2,label:'FAVORITE PART OF THE JOB',big:ph('[FILL ME IN]'),size:34,div:true,cap:'honorable mention: the people. obviously 💙'},
+  {s:3,label:'HIGHLIGHTS',big:'Your biggest win ↗',size:30,div:true,sub:'+'+ph('[$X]')+' '+ph('[metric]')+' for '+ph('[project]'),cap:'honorable mention: '+ph('[another win]')+' · '+ph('[one more]')},
+  {s:4,label:'TABS OPEN RIGHT NOW',big:"I'm not gonna say.",size:22,cap:"Please don't ask. It's a lot and I have no regrets."}
+];
+
+const $=s=>document.querySelector(s);
+const email=$('#email');
+const chat=()=>$('#chat'), tiles=()=>$('#tiles');
+
+function makeEditable(root){
+  root.querySelectorAll('.ed').forEach(e=>{e.setAttribute('contenteditable','true');e.setAttribute('spellcheck','false');});
+  if(root.classList&&root.classList.contains('ed'))root.setAttribute('contenteditable','true');
+}
+function save(){try{localStorage.setItem(KEY,email.innerHTML)}catch(e){}}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.opacity=0,2600);}
+
+function bubbleRow(side,html){
+  const L=side==='l',tr=document.createElement('tr');
+  tr.setAttribute('data-bubble',side);
+  tr.innerHTML='<td align="'+(L?'left':'right')+'" style="padding:3px 0;"><span class="ed" style="display:inline-block;background:'+(L?'#e8edf5':P.accent)+';color:'+(L?'#0f2342':'#ffffff')+';border-radius:'+(L?'18px 18px 18px 4px':'18px 18px 4px 18px')+';padding:10px 15px;font-size:16px;line-height:1.35;max-width:80%;">'+html+'</span><span class="ed-only h-bdel" title="delete">✕</span></td>';
+  makeEditable(tr);return tr;
+}
+function paint(tr){
+  const s=STYLES[(+tr.getAttribute('data-tile'))%STYLES.length],b=tr.querySelector('.tbox');
+  b.style.background=s.bg;b.style.border=s.border;
+  tr.querySelector('[data-role=label]').style.color=s.label;
+  tr.querySelector('[data-role=big]').style.color=s.big;
+  const cap=tr.querySelector('[data-role=cap]');cap.style.color=s.cap;
+  const sub=tr.querySelector('[data-role=sub]');if(sub)sub.style.color=s.big;
+  if(tr.hasAttribute('data-div')){
+    const n=parseInt(s.cap.slice(1),16);
+    cap.style.borderTop='1px solid rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+',.4)';
+    cap.style.paddingTop='12px';cap.style.marginTop='16px';
+  }else{['border-top','padding-top','margin-top'].forEach(k=>cap.style.removeProperty(k));}
+}
+/* headline spacing: looser for sentence-length text so it stays readable */
+function spaceBig(big){
+  const sz=parseInt(big.style.fontSize)||56;
+  if(sz<=40){   /* sentence-length headline: lighter weight, a touch smaller, more air */
+    if(sz>30)big.style.fontSize='30px';
+    big.style.fontWeight='700';big.style.letterSpacing='0.2px';big.style.wordSpacing='0.12em';big.style.lineHeight='1.2';
+  }else{big.style.wordSpacing='0.1em';}
+  big.dataset.sp='1';big.dataset.sp2='1';
+}
+function tileRow(t){
+  const tr=document.createElement('tr');
+  tr.setAttribute('data-tile',t.s);
+  tr.innerHTML='<td style="padding:0 0 12px 0;"><table class="tbox" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-radius:18px;"><tr><td class="tpad" style="padding:22px 24px;position:relative;">'
+   +'<div class="ed-only tctl"><span class="h-drag" title="drag to move">⠿</span><span class="h-div" title="line above the caption on/off">➖</span><span class="h-img" title="add a photo (or just paste / drop an image on the tile)">🖼</span><span class="h-style" title="change color">🎨</span><span class="h-beside" title="add a new tile beside this one">◧+</span><span class="h-join" title="put this tile beside the one above">⇆</span><span class="h-split" title="split the pair back to full width">⬌</span><span class="h-del" title="delete">✕</span></div>'
+   +'<div data-role="label" class="ed" style="font-size:13px;font-weight:800;letter-spacing:2px;">'+t.label+'</div>'
+   +'<div data-role="big" class="ed" style="font-size:'+t.size+'px;line-height:1.05;font-weight:900;letter-spacing:-1px;margin:4px 0;">'+t.big+'</div>'
+   +(t.sub!=null?'<div data-role="sub" class="ed" style="font-size:17px;font-weight:600;line-height:1.4;margin-top:6px;">'+t.sub+'</div>':'')
+   +'<div data-role="cap" class="ed" style="font-size:15px;line-height:1.4;">'+t.cap+'</div>'
+   +'</td></tr></table></td>';
+  if(t.div){tr.setAttribute('data-div','');tr.dataset.divdone='1';}
+  spaceBig(tr.querySelector('[data-role=big]'));paint(tr);makeEditable(tr);return tr;
+}
+
+/* build or restore */
+const saved=(()=>{try{return localStorage.getItem(KEY)}catch(e){return null}})();
+if(saved){email.innerHTML=saved;makeEditable(email);}
+else{
+  BUBBLES.forEach(b=>chat().appendChild(bubbleRow(b[0],b[1])));
+  TILES.forEach(t=>tiles().appendChild(tileRow(t)));
+  makeEditable(email);
+}
+
+
+/* text color swatches */
+document.querySelectorAll('#toolbar .cbtn').forEach(b=>{
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  b.addEventListener('click',()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,b.getAttribute('data-c'));save();});
+});
+
+/* make sure text inside the dark "stay connected" box is readable (older saved edits may have dark text) */
+function fixDarkBox(){
+  const rgb=c=>{const d=document.createElement('div');d.style.color=c;document.body.appendChild(d);const v=getComputedStyle(d).color;d.remove();return v;};
+  const dark=rgb(P.dark);let changed=0;
+  email.querySelectorAll('table').forEach(t=>{
+    if(getComputedStyle(t).backgroundColor!==dark)return;
+    let first=true;
+    t.querySelectorAll('div.ed').forEach(d=>{
+      const m=getComputedStyle(d).color.match(/\d+/g).map(Number);
+      const lum=(0.299*m[0]+0.587*m[1]+0.114*m[2])/255;
+      if(lum<0.5){d.style.color=first?'#ffffff':'#c9d6ec';changed++;}
+      first=false;
+    });
+  });
+  if(changed)save();
+  return changed;
+}
+fixDarkBox();
+
+
+/* yellow placeholder highlight: removed automatically once the [BRACKETS] are replaced, and always removed from the exported email */
+const YEL='[style*="255, 243, 168"],[style*="#fff3a8"]';
+const rgbOf=c=>{const d=document.createElement('div');d.style.color=c;return d.style.color;};
+const DARK_RGB=rgbOf(P.dark);
+function inDark(el){for(let p=el;p&&p.style;p=p.parentElement){if(p.style.backgroundColor===DARK_RGB)return true;}return false;}
+function stripYellow(el){
+  ['background','background-color','padding','border-radius'].forEach(k=>el.style.removeProperty(k));
+  if(/^(#0f2342|rgb\(15, 35, 66\))$/i.test(el.style.color))el.style.removeProperty('color');
+  el.classList.remove('ph');
+  if(el.tagName==='A'&&!el.style.color)el.style.color=inDark(el)?'#ffffff':'#0f2342';
+}
+function tidyYellow(root,force){
+  let n=0;
+  root.querySelectorAll(YEL).forEach(el=>{
+    if(el.closest('.ed-only'))return;
+    if(force||!/\[[^\]]*\]/.test(el.textContent)){stripYellow(el);n++;}
+  });
+  return n;
+}
+/* an emptied line inside the dark "stay connected" box leaves a blank gap: remove it (on load and on export, not while typing) */
+function dropEmptyBoxLines(root){
+  let n=0;
+  root.querySelectorAll('table').forEach(t=>{
+    if(t.style.backgroundColor!==DARK_RGB)return;
+    t.querySelectorAll('div').forEach(d=>{if(!d.textContent.trim()&&!d.querySelector('img')){d.remove();n++;}});
+  });
+  return n;
+}
+if(dropEmptyBoxLines(email))save();
+tidyYellow(email,false);
+email.addEventListener('input',()=>{clearTimeout(tidyYellow.t);tidyYellow.t=setTimeout(()=>{if(tidyYellow(email,false))save();},500);});
+
+/* photos on stat tiles: button, paste, or drop */
+function addImgButtons(){
+  email.querySelectorAll('[data-tile] .tctl').forEach(c=>{
+    if(c.querySelector('.h-img'))return;
+    const sp=document.createElement('span');sp.className='h-img';sp.title='add a photo (or just paste / drop an image on the tile)';sp.textContent='🖼';
+    c.insertBefore(sp,c.querySelector('.h-style')||c.firstChild);
+  });
+}
+addImgButtons();
+function toFace(file){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      const S=Math.min(im.width,im.height),cv=document.createElement('canvas');cv.width=cv.height=192;
+      cv.getContext('2d').drawImage(im,(im.width-S)/2,(im.height-S)/2,S,S,0,0,192,192);
+      URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.85));
+    };
+    im.onerror=rej;im.src=u;
+  });
+}
+function faceStyle(size){
+  const h=Math.round(size*0.91),dy=Math.round(size*0.07);   /* same size and baseline offset as the 😂 glyph, so they line up */
+  return {h,css:'width:'+h+'px;height:'+h+'px;border-radius:50%;vertical-align:-'+dy+'px;margin:0 6px;border:0;'};
+}
+function insertFace(tr,src){
+  const big=tr.querySelector('[data-role=big]');
+  const f=faceStyle(parseInt(big.style.fontSize)||56);
+  big.insertAdjacentHTML('beforeend',' <img data-al="1" src="'+src+'" width="'+f.h+'" height="'+f.h+'" alt="" style="'+f.css+'">');
+  save();toast('Photo added. Click it and press Delete to remove it.');
+}
+/* re-align photos inserted by an earlier version (once) */
+function alignFaces(){
+  let n=0;
+  email.querySelectorAll('[data-tile] [data-role=big] img').forEach(im=>{
+    if(im.dataset.al)return;
+    const big=im.closest('[data-role=big]'),f=faceStyle(parseInt(big.style.fontSize)||56);
+    im.setAttribute('width',f.h);im.setAttribute('height',f.h);im.setAttribute('style',f.css);im.dataset.al='1';n++;
+  });
+  if(n)save();return n;
+}
+alignFaces();
+let pickTarget=null;
+email.addEventListener('click',e=>{const b=e.target.closest('.h-img');if(b){pickTarget=b.closest('[data-tile]');$('#imgpick').value='';$('#imgpick').click();}});
+$('#imgpick').addEventListener('change',async e=>{const f=e.target.files[0];if(f&&pickTarget)insertFace(pickTarget,await toFace(f));});
+email.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault();});
+email.addEventListener('drop',async e=>{
+  const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f||!f.type.startsWith('image/'))return;
+  e.preventDefault();const tr=e.target.closest('[data-tile]');
+  if(tr)insertFace(tr,await toFace(f));else toast('Drop the image onto a stat tile');
+});
+
+
+/* divider toggle + one-time upgrade of tiles saved by earlier versions */
+function addDivButtons(){
+  email.querySelectorAll('[data-tile] .tctl').forEach(c=>{
+    if(c.querySelector('.h-div'))return;
+    const sp=document.createElement('span');sp.className='h-div';sp.title='line above the caption on/off';sp.textContent='➖';
+    c.insertBefore(sp,c.querySelector('.h-img')||c.querySelector('.h-style')||c.firstChild);
+  });
+}
+function migrateTiles(){
+  let n=0;
+  email.querySelectorAll('[data-tile]').forEach(tr=>{
+    const big=tr.querySelector('[data-role=big]'),cap=tr.querySelector('[data-role=cap]'),lab=tr.querySelector('[data-role=label]');
+    if(big&&!big.dataset.sp2){spaceBig(big);n++;}
+    if(lab&&cap&&/^\s*highlights\s*$/i.test(lab.textContent)&&!tr.dataset.hl2){
+      tr.dataset.hl2='1';
+      if(!tr.querySelector('[data-role=sub]')){
+        const parts=cap.innerHTML.split('\u00b7');
+        if(parts.length>=2){
+          const sub=document.createElement('div');sub.setAttribute('data-role','sub');sub.className='ed';
+          sub.setAttribute('style','font-size:17px;font-weight:600;line-height:1.4;margin-top:6px;');
+          sub.innerHTML=parts[0].trim();
+          const rest=parts.slice(1).join(' \u00b7 ').trim();
+          cap.innerHTML=(/^honorable mention/i.test(rest)?'':'honorable mention: ')+rest;
+          cap.parentNode.insertBefore(sub,cap);makeEditable(sub);paint(tr);n++;
+        }
+      }
+    }
+    if(lab&&cap&&/^\s*highlights\s*$/i.test(lab.textContent)&&!tr.dataset.hl3){
+      tr.dataset.hl3='1';
+      let sub=tr.querySelector('[data-role=sub]');
+      const html=cap.innerHTML,m=html.search(/honorable mention/i);
+      const mk=h=>{
+        if(sub){sub.innerHTML=sub.innerHTML+'<br>'+h;return;}
+        sub=document.createElement('div');sub.setAttribute('data-role','sub');sub.className='ed';
+        sub.setAttribute('style','font-size:17px;font-weight:600;line-height:1.4;margin-top:6px;');
+        sub.innerHTML=h;cap.parentNode.insertBefore(sub,cap);makeEditable(sub);
+      };
+      if(m>0){   /* fave project text sits before "honorable mention": move it above the divider */
+        const above=html.slice(0,m).replace(/(<br\s*\/?>|<\/?div>|&nbsp;|\s)+$/gi,'').trim();
+        if(above){mk(above);cap.innerHTML=html.slice(m);}
+      }else if(m===-1&&html.replace(/<[^>]*>/g,'').trim()){   /* caption has no honorable mention: it IS the fave project */
+        mk(html);cap.innerHTML='honorable mention: '+ph('[add one, or delete this line]');
+      }
+      paint(tr);n++;
+    }
+    if(cap&&!tr.dataset.divdone&&(/^\s*honorable mention/i.test(cap.textContent)||(lab&&/^\s*highlights\s*$/i.test(lab.textContent)))){tr.setAttribute('data-div','');tr.dataset.divdone='1';paint(tr);n++;}
+  });
+  if(n)save();return n;
+}
+addDivButtons();migrateTiles();
+email.addEventListener('click',e=>{
+  const b=e.target.closest('.h-div');if(!b)return;
+  const r=b.closest('[data-tile]');
+  if(r.hasAttribute('data-div'))r.removeAttribute('data-div');else r.setAttribute('data-div','');
+  r.dataset.divdone='1';paint(r);save();
+});
+
+
+/* ---- side-by-side tiles ---- */
+const ROW='tr[data-tile],tr[data-pair]';
+function copyData(from,to){[...from.attributes].forEach(a=>{if(a.name.indexOf('data-')===0)to.setAttribute(a.name,a.value);});}
+function halfFit(u,half){          /* shrink the headline for a half-width tile, restore when full width again */
+  const big=u.querySelector('[data-role=big]'),pad=u.querySelector('.tpad');
+  if(big){
+    if(half){
+      if(!big.dataset.fs)big.dataset.fs=parseInt(big.style.fontSize)||56;
+      const o=+big.dataset.fs;big.style.fontSize=(o>40?Math.round(o*0.62):Math.min(o,26))+'px';
+    }else if(big.dataset.fs){big.style.fontSize=big.dataset.fs+'px';delete big.dataset.fs;}
+  }
+  if(pad){pad.style.padding=half?'18px 18px':'22px 24px';if(half)pad.setAttribute('valign','top');else pad.removeAttribute('valign');}
+}
+function toHalfCell(tr,left){
+  const td=document.createElement('td');
+  td.setAttribute('width','50%');td.setAttribute('valign','top');
+  td.style.cssText='width:50%;vertical-align:top;padding:'+(left?'0 6px 0 0':'0 0 0 6px')+';';
+  copyData(tr,td);td.appendChild(tr.querySelector('.tbox'));halfFit(td,true);return td;
+}
+function pairRows(a,b){
+  const tr=document.createElement('tr');tr.setAttribute('data-pair','');
+  tr.innerHTML='<td style="padding:0 0 12px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr></tr></table></td>';
+  const inner=tr.querySelector('table').rows[0];
+  inner.appendChild(toHalfCell(a,true));inner.appendChild(toHalfCell(b,false));
+  a.parentNode.replaceChild(tr,a);b.remove();return tr;
+}
+function fullRow(unit){
+  const tr=document.createElement('tr');copyData(unit,tr);
+  const td=document.createElement('td');td.style.cssText='padding:0 0 12px 0;';
+  td.appendChild(unit.querySelector('.tbox'));tr.appendChild(td);halfFit(tr,false);return tr;
+}
+function unpair(pair){
+  [...pair.querySelectorAll('td[data-tile]')].forEach(u=>pair.parentNode.insertBefore(fullRow(u),pair));
+  pair.remove();
+}
+function equalizePairs(){          /* both tiles in a pair get the same height so the colored boxes line up */
+  email.querySelectorAll('tr[data-pair]').forEach(p=>{
+    const boxes=[...p.querySelectorAll('.tbox')];
+    boxes.forEach(b=>b.removeAttribute('height'));
+    const h=Math.max(...boxes.map(b=>Math.ceil(b.getBoundingClientRect().height)));
+    boxes.forEach(b=>b.setAttribute('height',h));
+  });
+}
+function addPairButtons(){
+  email.querySelectorAll('[data-tile] .tctl').forEach(c=>{
+    const del=c.querySelector('.h-del');
+    [['h-beside','add a new tile beside this one','◧+'],['h-join','put this tile beside the one above','⇆'],['h-split','split the pair back to full width','⬌']].forEach(([cls,title,txt])=>{
+      if(c.querySelector('.'+cls))return;
+      const sp=document.createElement('span');sp.className=cls;sp.title=title;sp.textContent=txt;c.insertBefore(sp,del);
+    });
+  });
+}
+addPairButtons();equalizePairs();
+email.addEventListener('click',e=>{
+  const t=e.target;
+  const be=t.closest('.h-beside'),jo=t.closest('.h-join'),sp=t.closest('.h-split');
+  if(!be&&!jo&&!sp)return;
+  const u=t.closest('[data-tile]');
+  if(sp){const pair=u.closest('tr[data-pair]');if(pair){unpair(pair);save();}return;}
+  if(u.tagName!=='TR'){toast('This tile is already in a pair');return;}
+  if(be){
+    const nr=tileRow({s:(+u.getAttribute('data-tile')+2)%STYLES.length,label:'LABEL',big:'BIG #',size:56,cap:'caption goes here'});
+    u.parentNode.insertBefore(nr,u.nextSibling);pairRows(u,nr);equalizePairs();save();toast('New tile added beside it');
+  }else{
+    const prev=u.previousElementSibling;
+    if(!prev||!prev.matches('tr[data-tile]')){toast('Needs a full-width tile right above this one');return;}
+    pairRows(prev,u);equalizePairs();save();
+  }
+});
+
+/* toolbar */
+$('#b-tile').onclick=()=>{const n=tiles().querySelectorAll('[data-tile]').length;
+  tiles().appendChild(tileRow({s:n,label:'LABEL',big:'BIG #',size:56,cap:'caption goes here'}));save();toast('Tile added at the bottom — drag ⠿ to move it');};
+$('#b-bl').onclick=()=>{chat().appendChild(bubbleRow('l','new message'));save();};
+$('#b-br').onclick=()=>{chat().appendChild(bubbleRow('r','new message'));save();};
+$('#b-reset').onclick=()=>{if(confirm('Throw away all edits and start over?')){try{localStorage.removeItem(KEY)}catch(e){}location.reload();}};
+
+/* clicks (delegated) */
+email.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.closest('.h-del')){const u=t.closest('[data-tile]'),pair=u.closest('tr[data-pair]');u.remove();if(pair)unpair(pair);save();}
+  else if(t.closest('.h-style')){const r=t.closest('[data-tile]');r.setAttribute('data-tile',(+r.getAttribute('data-tile')+1)%STYLES.length);paint(r);save();}
+  else if(t.closest('.h-bdel')){t.closest('tr[data-bubble]').remove();save();}
+  else if(t.closest('.h-link')){const a=t.closest('td').querySelector('a');const u=prompt('LinkedIn URL',a.getAttribute('href')==='#'?'https://www.linkedin.com/in/':a.getAttribute('href'));
+    if(u){a.setAttribute('href',u);a.textContent=u.replace(/^https?:\/\/(www\.)?/,'');stripYellow(a);save();}}
+});
+email.addEventListener('input',()=>{save();clearTimeout(equalizePairs.t);equalizePairs.t=setTimeout(equalizePairs,400);});
+document.addEventListener('paste',async e=>{
+  const img=[...((e.clipboardData&&e.clipboardData.files)||[])].find(f=>f.type.startsWith('image/'));
+  if(img){const tr=e.target.closest&&e.target.closest('[data-tile]');e.preventDefault();if(tr)insertFace(tr,await toFace(img));else toast('Click inside a stat tile first, then paste');return;}
+  if(e.target.closest&&e.target.closest('.ed')){e.preventDefault();
+    document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'));}
+});
+
+/* drag to reorder tiles (full tiles and pairs) */
+let dragRow=null;
+email.addEventListener('mousedown',e=>{const h=e.target.closest('.h-drag');if(!h)return;const u=h.closest('[data-tile]');(u.tagName==='TR'?u:u.closest('tr[data-pair]')).draggable=true;});
+document.addEventListener('mouseup',()=>document.querySelectorAll(ROW).forEach(r=>r.draggable=false));
+email.addEventListener('dragstart',e=>{
+  const r=e.target.closest&&e.target.closest(ROW);
+  if(!r||!r.draggable)return;
+  dragRow=r;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','tile');r.style.opacity='.4';
+});
+email.addEventListener('dragover',e=>{
+  if(!dragRow)return;e.preventDefault();
+  const r=e.target.closest(ROW);if(!r||r===dragRow)return;
+  const b=r.getBoundingClientRect();
+  r.parentNode.insertBefore(dragRow,(e.clientY-b.top)>b.height/2?r.nextSibling:r);
+});
+email.addEventListener('dragend',()=>{if(dragRow){dragRow.style.opacity='';dragRow.draggable=false;dragRow=null;save();}});
+
+/* clean export */
+function clean(){
+  equalizePairs();
+  const c=email.cloneNode(true);
+  c.querySelectorAll('.ed-only').forEach(e=>e.remove());
+  tidyYellow(c,true);
+  dropEmptyBoxLines(c);
+  c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
+  c.querySelectorAll('[draggable]').forEach(e=>e.removeAttribute('draggable'));
+  c.querySelectorAll('.tpad').forEach(e=>e.style.removeProperty('position'));
+  c.querySelectorAll('[data-tile],[data-pair],tr[data-bubble]').forEach(e=>{e.removeAttribute('data-pair');e.style.removeProperty('opacity');e.removeAttribute('data-tile');e.removeAttribute('data-bubble');e.removeAttribute('data-div');e.removeAttribute('data-divdone');e.removeAttribute('data-hl2');e.removeAttribute('data-hl3');});
+  c.querySelectorAll('[data-role]').forEach(e=>e.removeAttribute('data-role'));
+  c.querySelectorAll('[data-al]').forEach(e=>e.removeAttribute('data-al'));
+  c.querySelectorAll('[data-sp]').forEach(e=>e.removeAttribute('data-sp'));
+  c.querySelectorAll('[data-fs]').forEach(e=>e.removeAttribute('data-fs'));
+  c.querySelectorAll('[data-sp2]').forEach(e=>e.removeAttribute('data-sp2'));
+  c.querySelectorAll('[spellcheck]').forEach(e=>e.removeAttribute('spellcheck'));
+  c.querySelectorAll('[class]').forEach(e=>e.removeAttribute('class'));
+  c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  c.removeAttribute('id');
+  return c;
+}
+function placeholders(c){return [...new Set([...c.textContent.matchAll(/\[[^\]]+\]/g)].map(m=>m[0]))];}
+$('#b-copy').onclick=()=>{
+  const c=clean(),miss=placeholders(c);
+  if(miss.length&&!confirm('These still look like placeholders:\n\n'+miss.join('\n')+'\n\nCopy anyway?'))return;
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0;width:640px;';box.appendChild(c);document.body.appendChild(box);
+  const r=document.createRange();r.selectNodeContents(box);const s=getSelection();s.removeAllRanges();s.addRange(r);
+  const ok=document.execCommand('copy');s.removeAllRanges();box.remove();
+  toast(ok?'Copied! Paste into a Gmail draft and check any images.':'Copy failed — use Download clean HTML instead.');
+};
+$('#b-dl').onclick=()=>{
+  const c=clean(),miss=placeholders(c);
+  if(miss.length&&!confirm('These still look like placeholders:\n\n'+miss.join('\n')+'\n\nDownload anyway?'))return;
+  const html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>peace out ✌️</title></head><body style="margin:0;padding:0;background:#e9eff8;">\n'+c.outerHTML+'\n</body></html>';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='farewell-email-final.html';a.click();
+  toast('Saved to Downloads.');
+};
+</script>
+</body>
+</html>
